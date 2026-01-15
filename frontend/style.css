@@ -1,0 +1,12 @@
+body{font-family:Arial, sans-serif;background:#f0f2f5;margin:0;padding:0;}
+.container{width:80%;margin:auto;padding:20px;background:#fff;box-shadow:0 0 10px rgba(0,0,0,0.1);}
+h1{text-align:center;color:#2c3e50;}
+.roles button, .back_home, button{margin:5px;padding:10px 15px;background:#3498db;color:#fff;border:none;border-radius:5px;cursor:pointer;}
+.roles button:hover, .back_home:hover, button:hover{background:#2980b9;}
+input, textarea, select{margin:5px 0;padding:8px;width:90%;border:1px solid #ccc;border-radius:5px;}
+.ticket_card{border:1px solid #ccc;padding:10px;margin:10px 0;border-radius:5px;background:#ecf0f1;}
+.status{padding:2px 6px;border-radius:3px;color:#fff;font-weight:bold;}
+.status.Open{background:#e74c3c;}
+.status.In_Progress{background:#f1c40f;color:#000;}
+.status.Resolved{background:#2ecc71;}
+.msg{color:red;}

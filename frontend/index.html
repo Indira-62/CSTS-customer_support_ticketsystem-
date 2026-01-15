@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Customer Support Ticketing System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Customer Support Ticketing System</h1>
+
+    <!-- Home / Role Selection -->
+    <div id="home_section">
+      <h2>Select Your Portal</h2>
+      <div class="roles">
+        <button onclick="selectRole('customer')">User Portal</button>
+        <button onclick="selectRole('admin')">Admin Portal</button>
+        <button onclick="selectRole('staff')">Staff Portal</button>
+      </div>
+    </div>
+
+    <!-- Login / Register -->
+    <div id="login_register" style="display:none;">
+      <button class="back_home" onclick="goHome()">Back to Home</button>
+      <h2 id="login_title">Login</h2>
+      <input type="email" id="email" placeholder="Email"><br>
+      <input type="password" id="password" placeholder="Password"><br>
+      <button onclick="login()">Login</button>
+      <p id="login_msg" class="msg"></p>
+
+      <div id="register_section" style="display:none;">
+        <h3>Register (Customer Only)</h3>
+        <input type="text" id="reg_name" placeholder="Name"><br>
+        <input type="email" id="reg_email" placeholder="Email"><br>
+        <input type="password" id="reg_password" placeholder="Password"><br>
+        <button onclick="register()">Register</button>
+        <p id="reg_msg" class="msg"></p>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" style="display:none;">
+      <button class="back_home" onclick="goHome()">Back to Home</button>
+      <h2 id="dashboard_title"></h2>
+
+      <!-- Customer -->
+      <div id="customer_section" class="dash_section" style="display:none;">
+        <h3>Raise Ticket</h3>
+        <input type="text" id="ticket_title" placeholder="Title"><br>
+        <textarea id="ticket_desc" placeholder="Description"></textarea><br>
+        <button onclick="raiseTicket()">Submit Ticket</button>
+
+        <h3>Ticket History</h3>
+        <div id="customer_tickets"></div>
+      </div>
+
+      <!-- Admin -->
+      <div id="admin_section" class="dash_section" style="display:none;">
+        <h3>All Tickets</h3>
+        <div id="admin_tickets"></div>
+      </div>
+
+      <!-- Staff -->
+      <div id="staff_section" class="dash_section" style="display:none;">
+        <h3>Assigned Tickets</h3>
+        <div id="staff_tickets"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API_URL = "http://127.0.0.1:8001";
+let currentRole = "";
+let userId = null;
+
+function goHome(){
+  currentRole = "";
+  userId = null;
+  document.getElementById("dashboard").style.display="none";
+  document.getElementById("login_register").style.display="none";
+  document.getElementById("home_section").style.display="block";
+}
+
+function selectRole(role){
+  currentRole = role;
+  document.getElementById("home_section").style.display="none";
+  document.getElementById("login_register").style.display="block";
+  if(role=="customer") document.getElementById("register_section").style.display="block";
+  else document.getElementById("register_section").style.display="none";
+}
+
+async function login(){
+  let email = document.getElementById("email").value;
+  let password = document.getElementById("password").value;
+  let res = await fetch(`${API_URL}/login`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({email,password})
+  });
+  let data = await res.json();
+  if(data.error) document.getElementById("login_msg").innerText=data.error;
+  else {
+    userId = data.id;
+    showDashboard();
+  }
+}
+
+async function register(){
+  let name = document.getElementById("reg_name").value;
+  let email = document.getElementById("reg_email").value;
+  let password = document.getElementById("reg_password").value;
+  let res = await fetch(`${API_URL}/register`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({name,email,password,role:"customer"})
+  });
+  let data = await res.json();
+  if(data.error) document.getElementById("reg_msg").innerText=data.error;
+  else document.getElementById("reg_msg").innerText="Registered! You can login.";
+}
+
+function showDashboard(){
+  document.getElementById("login_register").style.display="none";
+  document.getElementById("dashboard").style.display="block";
+  document.getElementById("dashboard_title").innerText=currentRole.toUpperCase()+" DASHBOARD";
+  
+  if(currentRole=="customer") loadCustomer();
+  if(currentRole=="admin") loadAdmin();
+  if(currentRole=="staff") loadStaff();
+}
+
+// CUSTOMER
+async function raiseTicket(){
+  let title = document.getElementById("ticket_title").value;
+  let desc = document.getElementById("ticket_desc").value;
+  await fetch(`${API_URL}/ticket`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({title,description:desc,customer_id:userId})
+  });
+  loadCustomer();
+}
+
+async function loadCustomer(){
+  document.getElementById("customer_section").style.display="block";
+  document.getElementById("admin_section").style.display="none";
+  document.getElementById("staff_section").style.display="none";
+  let res = await fetch(`${API_URL}/tickets/customer/${userId}`);
+  let tickets = await res.json();
+  let html = "";
+  tickets.forEach(t=>{
+    html += `<div class="ticket_card">
+      <b>Title:</b> ${t.title}<br>
+      <b>Description:</b> ${t.description}<br>
+      <b>Status:</b> <span class="status ${t.status.replace(" ","_")}">${t.status}</span><br>
+      <b>Staff:</b> ${t.staff_id || "Not assigned"}<br>
+      <b>Response:</b> ${t.response || "Pending"}<br>
+    </div>`;
+  });
+  document.getElementById("customer_tickets").innerHTML=html;
+}
+
+// ADMIN
+async function loadAdmin(){
+  document.getElementById("customer_section").style.display="none";
+  document.getElementById("admin_section").style.display="block";
+  document.getElementById("staff_section").style.display="none";
+  let res = await fetch(`${API_URL}/tickets`);
+  let tickets = await res.json();
+  let html = "";
+  tickets.forEach(t=>{
+    html += `<div class="ticket_card">
+      <b>ID:</b>${t.id} <b>Title:</b> ${t.title}<br>
+      <b>Status:</b> <span class="status ${t.status.replace(" ","_")}">${t.status}</span> 
+      <b>Customer:</b>${t.customer_id}<br>
+      <b>Staff:</b> ${t.staff_id || "Not assigned"}<br>
+      <button onclick="assignStaff(${t.id})">Assign Staff</button>
+    </div>`;
+  });
+  document.getElementById("admin_tickets").innerHTML=html;
+}
+
+async function assignStaff(ticketId){
+  let staffId = prompt("Enter Staff ID to assign:");
+  if(!staffId) return;
+  await fetch(`${API_URL}/tickets/assign?ticket_id=${ticketId}&staff_id=${staffId}`,{method:"POST"});
+  loadAdmin();
+}
+
+// STAFF
+async function loadStaff(){
+  document.getElementById("customer_section").style.display="none";
+  document.getElementById("admin_section").style.display="none";
+  document.getElementById("staff_section").style.display="block";
+  let res = await fetch(`${API_URL}/tickets/staff/${userId}`);
+  let tickets = await res.json();
+  let html = "";
+  tickets.forEach(t=>{
+    html += `<div class="ticket_card">
+      <b>ID:</b>${t.id} <b>Title:</b> ${t.title}<br>
+      <b>Status:</b> <span class="status ${t.status.replace(" ","_")}">${t.status}</span> 
+      <b>Customer:</b>${t.customer_id}<br>
+      <textarea id="resp_${t.id}" placeholder="Write response...">${t.response}</textarea><br>
+      <select id="status_${t.id}">
+        <option value="In Progress" ${t.status=="In Progress"?"selected":""}>In Progress</option>
+        <option value="Resolved" ${t.status=="Resolved"?"selected":""}>Resolved</option>
+      </select>
+      <button onclick="updateTicket(${t.id})">Update</button>
+    </div>`;
+  });
+  document.getElementById("staff_tickets").innerHTML=html;
+}
+
+async function updateTicket(ticketId){
+  let response = document.getElementById(`resp_${ticketId}`).value;
+  let status = document.getElementById(`status_${ticketId}`).value;
+  await fetch(`${API_URL}/tickets/update?ticket_id=${ticketId}`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({response,status})
+  });
+  loadStaff();
+}
+</script>
+</body>
+</html>
