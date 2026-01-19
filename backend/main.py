@@ -1,69 +1,101 @@
-from fastapi import FastAPI, Depends
-from sqlalchemy.orm import Session
-from database import SessionLocal, engine, Base
-from crud import create_user, get_user_by_email, create_ticket, get_tickets_for_customer, get_tickets_for_staff, get_all_tickets, assign_ticket, update_ticket
-from schemas import UserCreate, UserLogin, TicketCreate, TicketUpdate
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import Column, Integer, String, Text, create_engine
+from sqlalchemy.orm import sessionmaker, Session, DeclarativeBase
+from contextlib import asynccontextmanager
+
+# 1. Modern SQLAlchemy 2.0 Base Style
+class Base(DeclarativeBase):
+    pass
+
+engine = create_engine("sqlite:///./tickets.db", connect_args={"check_same_thread": False})
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    username = Column(String, unique=True)
+    email = Column(String)
+    password = Column(String)
+    role = Column(String, default="user")
+
+class Ticket(Base):
+    __tablename__ = "tickets"
+    id = Column(Integer, primary_key=True)
+    title = Column(String)
+    description = Column(Text)
+    priority = Column(String, default="Low")
+    status = Column(String, default="Open")
+    assigned_to = Column(String, default="Unassigned")
+    solution = Column(Text, default="Pending")
+    created_by = Column(String)
 
 Base.metadata.create_all(bind=engine)
-app = FastAPI()
 
-# Allow frontend requests
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
+# 2. Modern Lifespan instead of @app.on_event("startup")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # This runs when the server starts
+    db = SessionLocal()
+    try:
+        if not db.query(User).filter(User.username == "admin").first():
+            db.add(User(username="admin", email="admin@system.com", password="admin123", role="admin"))
+        for i in range(1, 11):
+            u_name = f"staff{i}"
+            if not db.query(User).filter(User.username == u_name).first():
+                db.add(User(username=u_name, email=f"{u_name}@system.com", password=f"{u_name}123", role="staff"))
+        db.commit()
+    finally:
+        db.close()
+    yield
+    # This runs when the server stops (cleanup)
+
+app = FastAPI(lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 def get_db():
     db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    try: yield db
+    finally: db.close()
 
-# Registration
-@app.post("/register")
-def register(user: UserCreate, db: Session = Depends(get_db)):
-    if get_user_by_email(db, user.email):
-        return {"error": "Email already registered"}
-    return create_user(db, user)
+# --- ENDPOINTS REMAIN THE SAME BUT CLEANER ---
 
-# Login
-@app.post("/login")
-def login(user: UserLogin, db: Session = Depends(get_db)):
-    db_user = get_user_by_email(db, user.email)
-    if not db_user or db_user.password != user.password:
-        return {"error": "Invalid credentials"}
-    return {"id": db_user.id, "name": db_user.name, "role": db_user.role}
-
-# Create ticket (Customer)
-@app.post("/ticket")
-def raise_ticket(ticket: TicketCreate, db: Session = Depends(get_db)):
-    return create_ticket(db, ticket)
-
-# Get tickets for customer
-@app.get("/tickets/customer/{customer_id}")
-def tickets_customer(customer_id: int, db: Session = Depends(get_db)):
-    return get_tickets_for_customer(db, customer_id)
-
-# Get tickets for staff
-@app.get("/tickets/staff/{staff_id}")
-def tickets_staff(staff_id: int, db: Session = Depends(get_db)):
-    return get_tickets_for_staff(db, staff_id)
-
-# Get all tickets (Admin)
 @app.get("/tickets")
-def tickets_all(db: Session = Depends(get_db)):
-    return get_all_tickets(db)
+async def get_tickets(db: Session = Depends(get_db)):
+    return db.query(Ticket).all()
 
-# Assign ticket (Admin)
-@app.post("/tickets/assign")
-def assign(ticket_id: int, staff_id: int, db: Session = Depends(get_db)):
-    return assign_ticket(db, ticket_id, staff_id)
+@app.post("/register")
+async def register(data: dict, db: Session = Depends(get_db)):
+    db.add(User(username=data['username'], email=data['email'], password=data['password'], role="user"))
+    db.commit()
+    return {"status": "success"}
 
-# Update ticket (Staff)
-@app.post("/tickets/update")
-def update(ticket_id: int, ticket: TicketUpdate, db: Session = Depends(get_db)):
-    return update_ticket(db, ticket_id, ticket.response, ticket.status)
+@app.post("/login")
+async def login(data: dict, db: Session = Depends(get_db)):
+    u = db.query(User).filter(User.username == data['username'], User.password == data['password']).first()
+    if not u: raise HTTPException(status_code=401)
+    return {"username": u.username, "role": u.role}
+
+@app.post("/tickets")
+async def create_ticket(t: dict, db: Session = Depends(get_db)):
+    db.add(Ticket(title=t['title'], description=t['description'], priority=t['priority'], created_by=t['user']))
+    db.commit()
+    return {"status": "success"}
+
+@app.put("/admin_update/{tid}")
+async def admin_update(tid: int, data: dict, db: Session = Depends(get_db)):
+    tk = db.query(Ticket).filter(Ticket.id == tid).first()
+    if tk:
+        tk.assigned_to = data['staff']
+        tk.priority = data['priority']
+        db.commit()
+    return {"status": "success"}
+
+@app.put("/solve/{tid}")
+async def solve(tid: int, data: dict, db: Session = Depends(get_db)):
+    tk = db.query(Ticket).filter(Ticket.id == tid).first()
+    if tk: 
+        tk.solution = data['solution']
+        tk.status = "Resolved"
+        db.commit()
+    return {"status": "success"}

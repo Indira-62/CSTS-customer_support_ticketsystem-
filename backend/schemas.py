@@ -1,20 +1,18 @@
 from pydantic import BaseModel
+from typing import Optional
 
 class UserCreate(BaseModel):
-    name: str
+    username: str
     email: str
     password: str
-    role: str
+    role: Optional[str] = "user"
 
 class UserLogin(BaseModel):
-    email: str
+    username: str
     password: str
 
 class TicketCreate(BaseModel):
     title: str
     description: str
-    customer_id: int
-
-class TicketUpdate(BaseModel):
-    response: str
-    status: str
+    priority: str
+    created_by: str

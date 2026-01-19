@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Staff Dashboard</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f7f6; margin: 0; }
+        nav { background: #1b5e20; color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; }
+        .container { padding: 30px; max-width: 700px; margin: auto; }
+        .card { background: white; padding: 20px; margin-bottom: 15px; border-left: 5px solid #1b5e20; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .nav-btn { background: rgba(255,255,255,0.2); border: 1px solid white; color: white; padding: 8px 15px; border-radius: 5px; text-decoration: none; cursor: pointer; margin-left: 10px; }
+        .tag { float: right; font-weight: bold; background: #e8f5e9; color: #2e7d32; padding: 4px 8px; border-radius: 4px; }
+        #toast { visibility: hidden; min-width: 250px; background-color: #333; color: #fff; text-align: center; border-radius: 8px; padding: 16px; position: fixed; z-index: 2000; left: 50%; bottom: 30px; transform: translateX(-50%); }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+    </style>
+</head>
+<body>
+    <nav><strong>Staff Workspace</strong><div><a href="index.html" class="nav-btn">Back</a><button onclick="localStorage.clear(); window.location.href='index.html'" class="nav-btn">Logout</button></div></nav>
+    <div class="container"><h2>Assigned Tasks</h2><div id="list"></div><hr><h2 style="color:#666">Solved History</h2><div id="hist"></div></div>
+    <div id="toast"></div>
+    <script>
+        const API = "http://localhost:8081"; const user = localStorage.getItem("user");
+        function showMsg(t) { const x = document.getElementById("toast"); x.innerText = t; x.className = "show"; setTimeout(() => { x.className = ""; }, 3000); }
+        async function load() {
+            const res = await fetch(`${API}/tickets`); const data = await res.json();
+            const list = document.getElementById('list'); const hist = document.getElementById('hist');
+            list.innerHTML = ""; hist.innerHTML = "";
+            data.filter(tk => tk.assigned_to === user).forEach(tk => {
+                if(tk.status === "Open") {
+                    list.innerHTML += `<div class="card"><h3>[${tk.priority}] ${tk.title}</h3><p>${tk.description}</p>
+                    <textarea id="sol-${tk.id}" placeholder="Provide Solution..." style="width:100%; height:60px; padding:10px;"></textarea>
+                    <button onclick="solve(${tk.id})" style="margin-top:10px; padding:10px; background:#1b5e20; color:white; border:none; border-radius:4px; cursor:pointer;">Complete Ticket</button></div>`;
+                } else {
+                    hist.innerHTML += `<div class="card" style="border-left-color:#ccc"><span class="tag">SOLVED</span><h3>${tk.title}</h3><p><strong>Your Solution:</strong> ${tk.solution}</p></div>`;
+                }
+            });
+        }
+        async function solve(id) {
+            const s = document.getElementById(`sol-${id}`).value; if(!s) return showMsg("Please enter solution");
+            await fetch(`${API}/solve/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({solution:s}) });
+            showMsg("Ticket Marked as Solved!"); load();
+        }
+        load();
+    </script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Panel</title>
+    <style>
+        body { font-family: sans-serif; background: #f0f2f5; margin: 0; }
+        nav { background: #1b5e20; color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; }
+        .container { padding: 40px; }
+        .nav-btn { background: rgba(255,255,255,0.2); border: 1px solid white; color: white; padding: 8px 15px; border-radius: 5px; text-decoration: none; cursor: pointer; margin-left: 10px; }
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 15px; border-bottom: 1px solid #eee; text-align: left; }
+        select { padding: 8px; border-radius: 5px; border: 1px solid #ddd; }
+        #toast { visibility: hidden; min-width: 250px; background-color: #333; color: #fff; text-align: center; border-radius: 8px; padding: 16px; position: fixed; z-index: 2000; left: 50%; bottom: 30px; transform: translateX(-50%); }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+    </style>
+</head>
+<body>
+    <nav><strong>Admin Control</strong><div><a href="index.html" class="nav-btn">Back</a><button onclick="localStorage.clear(); window.location.href='index.html'" class="nav-btn" style="background:#cc0000">Logout</button></div></nav>
+    <div class="container"><div class="card"><h2>All System Tickets</h2><table><thead><tr><th>Ticket / User</th><th>Priority</th><th>Assign Staff</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+    <div id="toast"></div>
+    <script>
+        const API = "http://localhost:8081";
+        function showMsg(t) { const x = document.getElementById("toast"); x.innerText = t; x.className = "show"; setTimeout(() => { x.className = ""; }, 3000); }
+        async function load() {
+            const res = await fetch(`${API}/tickets`); const tickets = await res.json();
+            const b = document.getElementById('rows'); b.innerHTML = "";
+            tickets.forEach(tk => {
+                let staffOps = `<option value="Unassigned">Assign Staff...</option>`;
+                for(let i=1; i<=10; i++) staffOps += `<option value="staff${i}" ${tk.assigned_to === 'staff'+i ? 'selected' : ''}>staff${i}</option>`;
+                b.innerHTML += `<tr>
+                    <td><strong>${tk.title}</strong><br><small>By: ${tk.created_by}</small></td>
+                    <td><select id="p-${tk.id}"><option ${tk.priority==='Low'?'selected':''}>Low</option><option ${tk.priority==='Medium'?'selected':''}>Medium</option><option ${tk.priority==='High'?'selected':''}>High</option></select></td>
+                    <td><select id="s-${tk.id}">${staffOps}</select></td>
+                    <td><button onclick="save(${tk.id})" style="background:#1b5e20; color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer;">Update</button></td>
+                </tr>`;
+            });
+        }
+        async function save(id) {
+            const s = document.getElementById(`s-${id}`).value;
+            const p = document.getElementById(`p-${id}`).value;
+            await fetch(`${API}/admin_update/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({staff:s, priority:p}) });
+            showMsg("Ticket Updated Successfully"); load();
+        }
+        load();
+    </script>
+</body>
+</html>

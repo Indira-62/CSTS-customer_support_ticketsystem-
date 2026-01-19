@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>User Dashboard</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f7f6; margin: 0; }
+        nav { background: #1b5e20; color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; }
+        .container { padding: 30px; max-width: 900px; margin: auto; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .nav-btn { background: rgba(255,255,255,0.2); border: 1px solid white; color: white; padding: 8px 15px; border-radius: 5px; text-decoration: none; cursor: pointer; margin-left: 10px; }
+        input, textarea, select { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        #toast { visibility: hidden; min-width: 250px; background-color: #333; color: #fff; text-align: center; border-radius: 8px; padding: 16px; position: fixed; z-index: 2000; left: 50%; bottom: 30px; transform: translateX(-50%); }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+    </style>
+</head>
+<body>
+    <nav><strong>Welcome, <span id="uName"></span></strong><div><a href="index.html" class="nav-btn">Back</a><button onclick="localStorage.clear(); window.location.href='index.html'" class="nav-btn">Logout</button></div></nav>
+    <div class="container">
+        <div class="card">
+            <h2>New Support Request</h2>
+            <input type="text" id="tTitle" placeholder="Problem Title"><textarea id="tDesc" placeholder="Describe the issue..."></textarea>
+            <label>Priority:</label><select id="tPri"><option>Low</option><option>Medium</option><option>High</option></select>
+            <button onclick="send()" style="width:100%; padding:15px; background:#2e7d32; color:white; border:none; border-radius:8px; cursor:pointer;">Submit Ticket</button>
+        </div>
+        <h3>My Ticket History</h3>
+        <table><thead><tr><th>Issue</th><th>Priority</th><th>Status</th><th>Solution</th></tr></thead><tbody id="tbl"></tbody></table>
+    </div>
+    <div id="toast"></div>
+    <script>
+        const API = "http://localhost:8081";
+        const user = localStorage.getItem("user");
+        document.getElementById('uName').innerText = user;
+
+        function showMsg(t) { const x = document.getElementById("toast"); x.innerText = t; x.className = "show"; setTimeout(() => { x.className = ""; }, 3000); }
+        async function send() {
+            const t=document.getElementById('tTitle').value, d=document.getElementById('tDesc').value, p=document.getElementById('tPri').value;
+            if(!t || !d) return showMsg("Please fill all fields");
+            await fetch(`${API}/tickets`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title:t, description:d, priority:p, user:user}) });
+            showMsg("Ticket Created!"); document.getElementById('tTitle').value=""; document.getElementById('tDesc').value=""; load();
+        }
+        async function load() {
+            const res = await fetch(`${API}/tickets`); const data = await res.json();
+            const b = document.getElementById('tbl'); b.innerHTML = "";
+            data.filter(tk => tk.created_by === user).forEach(tk => { 
+                b.innerHTML += `<tr><td><strong>${tk.title}</strong></td><td>${tk.priority}</td><td>${tk.status}</td><td>${tk.solution}</td></tr>`; 
+            });
+        }
+        load();
+    </script>
+</body>
+</html>

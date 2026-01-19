@@ -1,12 +1,11 @@
-body{font-family:Arial, sans-serif;background:#f0f2f5;margin:0;padding:0;}
-.container{width:80%;margin:auto;padding:20px;background:#fff;box-shadow:0 0 10px rgba(0,0,0,0.1);}
-h1{text-align:center;color:#2c3e50;}
-.roles button, .back_home, button{margin:5px;padding:10px 15px;background:#3498db;color:#fff;border:none;border-radius:5px;cursor:pointer;}
-.roles button:hover, .back_home:hover, button:hover{background:#2980b9;}
-input, textarea, select{margin:5px 0;padding:8px;width:90%;border:1px solid #ccc;border-radius:5px;}
-.ticket_card{border:1px solid #ccc;padding:10px;margin:10px 0;border-radius:5px;background:#ecf0f1;}
-.status{padding:2px 6px;border-radius:3px;color:#fff;font-weight:bold;}
-.status.Open{background:#e74c3c;}
-.status.In_Progress{background:#f1c40f;color:#000;}
-.status.Resolved{background:#2ecc71;}
-.msg{color:red;}
+:root { --primary: #2e7d32; --bg: #f4f7f6; --white: #ffffff; }
+body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 0; }
+header { background: var(--primary); color: white; padding: 2rem; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+.container { display: flex; justify-content: center; gap: 2rem; padding: 3rem; flex-wrap: wrap; }
+.card { background: var(--white); padding: 2rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); text-align: center; width: 280px; transition: 0.3s; }
+.card:hover { transform: translateY(-5px); }
+.card i { font-size: 3rem; color: var(--primary); margin-bottom: 1rem; }
+button { background: var(--primary); color: white; border: none; padding: 10px 25px; border-radius: 5px; cursor: pointer; font-weight: 600; width: 100%; }
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000; }
+.modal-content { background: white; padding: 2rem; border-radius: 10px; width: 350px; position: relative; }
+input, select, textarea { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
